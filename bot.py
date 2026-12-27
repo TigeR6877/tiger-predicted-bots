@@ -65,12 +65,19 @@ def trade():
     if MODE=='perps':
         fb={'BTC':90000,'ETH':3000,'SOL':180,'XRP':0.8,'DOGE':0.16,'LTC':90,'ADA':0.6,'BNB':900,'AVAX':25,'LINK':15,'DOT':5,'NEAR':3,'SUI':2,'ARB':0.5,'OP':0.7}
         inc0={'BTC':0.00001,'ETH':0.0001,'SOL':0.01,'XRP':1,'DOGE':1,'LTC':0.01,'ADA':1,'BNB':0.001,'AVAX':0.01,'LINK':0.01,'DOT':0.1,'NEAR':0.1,'SUI':0.1,'ARB':1,'OP':1}
-        s,ins=req('GET','/instruments?limit=500')
-        meta={sym(i):i for i in items(ins) if 'PERP' in sym(i)}
-        print('perp instruments',s,sorted(meta)[:80])
+        meta={}
+        for ac in ('crypto','crypto_perp',''):
+            q='/instruments?limit=500'+('&asset_class='+ac if ac else '')
+            s,ins=req('GET',q)
+            for i in items(ins):
+                if 'PERP' in sym(i):meta[sym(i)]=i
+            print('instruments',ac or 'all',s,len(meta))
+            if len(meta)>5:break
+        print('perp instruments',sorted(meta)[:80])
+        known={'BTC','ETH','SOL','XRP'}
         chosen=[]
         for b in ['BTC','ETH','SOL','XRP','DOGE']:
-            if not meta or b+'-PERP.HYPERLIQUID' in meta:chosen.append(b)
+            if b in known or b+'-PERP.HYPERLIQUID' in meta:chosen.append(b)
             else:
                 alt=next((f for f in ['LTC','ADA','BNB','AVAX','LINK','DOT','NEAR','SUI','ARB','OP'] if f+'-PERP.HYPERLIQUID' in meta and f not in chosen),None)
                 print('unknown',b,'fallback',alt)
