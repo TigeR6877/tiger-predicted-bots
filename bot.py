@@ -92,13 +92,24 @@ def trade():
             print('plan',s_,'inc',inc,'qty',qty)
             order(s_,'crypto','buy',qty)
     else:
-        s,mk=req('GET','/instruments?asset_class=prediction&limit=200')
-        cands=[]
-        for i in items(mk):
-            px=num(i,('price','last_price','yes_price','mid'))
-            if i.get('tradable') and str(i.get('outcome_side','yes')).lower()=='yes' and 0.05<px<0.95 and sym(i) not in held:
-                cands.append((abs(px-0.5),sym(i),px))
-        cands.sort();print('forecast cands',[(c[1],c[2]) for c in cands[:10]])
-        for _,s_,px in cands[:5]:order(s_,'prediction','buy',2000)
+        pool=[]
+        for ac in ('prediction',''):
+            q='/instruments?limit=500'+('&asset_class='+ac if ac else '')
+            s,mk=req('GET',q);lst=items(mk)
+            print('instruments',ac or 'all',s,len(lst),json.dumps(lst[:2])[:800])
+            pool+=lst
+            if lst:break
+        seen=set();cands=[]
+        for i in pool:
+            s_=sym(i)
+            if not s_ or s_ in held or s_ in seen:continue
+            seen.add(s_)
+            px=num(i,('price','last_price','yes_price','mid','mark_price','close'))
+            if px>1 and px<=100:px/=100
+            strict=bool(i.get('tradable')) and str(i.get('outcome_side','yes')).lower()=='yes'
+            if 0.05<px<0.95:cands.append((0 if strict else 1,abs(px-0.5),s_,px))
+            elif not px and strict:cands.append((2,0,s_,px))
+        cands.sort();print('forecast cands',[(c[2],c[3],c[0]) for c in cands[:10]])
+        for _,_,s_,px in cands[:5]:order(s_,'prediction','buy',2000)
 if __name__=='__main__':
     bind() if len(sys.argv)>1 and sys.argv[1]=='bind' else trade()
