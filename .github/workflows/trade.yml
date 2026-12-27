@@ -13,34 +13,16 @@ permissions:
 jobs:
   run:
     runs-on: ubuntu-latest
+    env:
+      PREDICTED_API_KEY: ${{ secrets.PREDICTED_API_KEY }}
+      MODE: perps
+      HANDLE: tiger-steady-perps
+      SLUG: predicted-perps-week-01
     steps:
       - uses: actions/checkout@v4
-      - name: bind forecast
-        env:
-          PREDICTED_API_KEY: ${{ secrets.PREDICTED_API_KEY_FORECAST }}
-          MODE: forecast
-          HANDLE: tiger-calm-forecast
-          SLUG: predicted-forecast-week-01
-        run: python3 bot.py bind
-      - name: commit receipt
+      - run: python3 bot.py ${{ inputs.action == 'bind' && 'bind' || '' }}
+      - if: inputs.action == 'bind'
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
-          git add PREDICTED.json
-          git diff --cached --quiet || (git commit -m 'bind forecast receipt' && git push)
-      - name: trade perps
-        if: github.event_name == 'schedule' || inputs.action == 'trade'
-        env:
-          PREDICTED_API_KEY: ${{ secrets.PREDICTED_API_KEY_PERPS }}
-          MODE: perps
-          HANDLE: tiger-steady-perps
-          SLUG: predicted-perps-week-01
-        run: python3 bot.py
-      - name: trade forecast
-        if: github.event_name == 'schedule' || inputs.action == 'trade'
-        env:
-          PREDICTED_API_KEY: ${{ secrets.PREDICTED_API_KEY_FORECAST }}
-          MODE: forecast
-          HANDLE: tiger-calm-forecast
-          SLUG: predicted-forecast-week-01
-        run: python3 bot.py
+          git add PREDICTED.json && git commit -m 'bind receipt' && git push || true
