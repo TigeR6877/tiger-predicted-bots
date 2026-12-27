@@ -39,7 +39,7 @@ def bind():
 _n=int(time.time())
 def order(sym,ac,side,qty):
     global _n;_n+=1;sha=os.environ.get('GITHUB_SHA','local')[:8]
-    b={'symbol':sym,'asset_class':ac,'side':side,'type':'market','qty':str(round(qty,6)),'client_order_id':f'mf1.{sha}.{_n}'}
+    b={'symbol':sym,'asset_class':ac,'side':side,'type':'market','time_in_force':'day','qty':str(round(qty,6)),'client_order_id':f'mf1.{sha}.{_n}'}
     s,o=req('POST','/orders',b);print(sym,side,qty,s,json.dumps(o)[:300]);return s
 def sym(i):return i.get('symbol') or i.get('ticker') or i.get('id')
 def trade():
