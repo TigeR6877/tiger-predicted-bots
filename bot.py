@@ -1,4 +1,4 @@
-import os,sys,json,math,hashlib,time,struct,zlib,urllib.request,urllib.error
+import os,sys,json,math,hashlib,time,struct,zlib,urllib.request,urllib.error,urllib.parse
 BASE='https://api.predicted.gg/v1';KEY=os.environ['PREDICTED_API_KEY']
 MODE=os.environ.get('MODE','perps');HANDLE=os.environ['HANDLE'];SLUG=os.environ['SLUG']
 ACCT='01a2a19c-fa2f-7468-a64d-3967922f3fdd'
@@ -16,11 +16,16 @@ def items(d):
             if isinstance(d.get(k),list):return d[k]
     return []
 def num(o,ks):
-    for k in ks:
-        try:
-            v=float(o.get(k))
-            if v>0:return v
-        except:pass
+    if isinstance(o,dict):
+        for k in ks:
+            try:
+                v=float(o.get(k))
+                if v>0:return v
+            except:pass
+        for v in o.values():
+            if isinstance(v,dict):
+                r=num(v,ks)
+                if r:return r
     return 0
 def sym(i):return str(i.get('symbol') or i.get('ticker') or i.get('id') or '')
 def png():
@@ -58,11 +63,10 @@ def floor_qty(raw,inc):
     if inc<=0:return raw
     return round(math.floor(raw/inc+1e-9)*inc,10)
 def trade():
-    s,pf=req('GET','/portfolio');eq=num(pf,('equity','total_equity','cash','balance','buying_power')) or 100000
-    print('portfolio',MODE,s,'eq',eq,json.dumps(pf)[:500])
     s,pos=req('GET','/positions?limit=200');held={sym(p) for p in items(pos) if sym(p)}
-    print('held',sorted(held))
+    print('held',MODE,sorted(held))
     if MODE=='perps':
+        eq=100000
         fb={'BTC':90000,'ETH':3000,'SOL':180,'XRP':0.8,'DOGE':0.16,'LTC':90,'ADA':0.6,'BNB':900,'AVAX':25,'LINK':15,'DOT':5,'NEAR':3,'SUI':2,'ARB':0.5,'OP':0.7}
         inc0={'BTC':0.00001,'ETH':0.0001,'SOL':0.01,'XRP':1,'DOGE':1,'LTC':0.01,'ADA':1,'BNB':0.001,'AVAX':0.01,'LINK':0.01,'DOT':0.1,'NEAR':0.1,'SUI':0.1,'ARB':1,'OP':1}
         meta={}
@@ -92,24 +96,24 @@ def trade():
             print('plan',s_,'inc',inc,'qty',qty)
             order(s_,'crypto','buy',qty)
     else:
-        pool=[]
-        for ac in ('prediction',''):
-            q='/instruments?limit=500'+('&asset_class='+ac if ac else '')
-            s,mk=req('GET',q);lst=items(mk)
-            print('instruments',ac or 'all',s,len(lst),json.dumps(lst[:2])[:800])
-            pool+=lst
-            if lst:break
+        if len(held)>=5:
+            print('forecast basket full, skip');return
+        s,mk=req('GET','/instruments?asset_class=prediction&limit=500');pool=items(mk)
+        print('instruments prediction',s,len(pool))
         seen=set();cands=[]
         for i in pool:
             s_=sym(i)
             if not s_ or s_ in held or s_ in seen:continue
             seen.add(s_)
-            px=num(i,('price','last_price','yes_price','mid','mark_price','close'))
-            if px>1 and px<=100:px/=100
-            strict=bool(i.get('tradable')) and str(i.get('outcome_side','yes')).lower()=='yes'
-            if 0.05<px<0.95:cands.append((0 if strict else 1,abs(px-0.5),s_,px))
-            elif not px and strict:cands.append((2,0,s_,px))
-        cands.sort();print('forecast cands',[(c[2],c[3],c[0]) for c in cands[:10]])
-        for _,_,s_,px in cands[:5]:order(s_,'prediction','buy',2000)
+            if i.get('tradable') and str(i.get('outcome_side','yes')).lower()=='yes':
+                px=num(i,('price','last_price','yes_price','mid','mark_price'))
+                if not px:
+                    qs_,q=req('GET','/quote?symbol='+urllib.parse.quote(s_))
+                    px=num(q,('price','last_price','yes_price','mid','mark_price','bid','ask'))
+                if px>1 and px<=100:px/=100
+                cands.append((abs(px-0.5) if 0.05<px<0.95 else 9,s_,px))
+            if len(cands)>=40:break
+        cands.sort();print('forecast cands',[(c[1],c[2]) for c in cands[:10]])
+        for _,s_,px in cands[:5-len(held)]:order(s_,'prediction','buy',2000)
 if __name__=='__main__':
     bind() if len(sys.argv)>1 and sys.argv[1]=='bind' else trade()
