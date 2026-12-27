@@ -37,34 +37,21 @@ def bind():
     if s>=300:sys.exit(1)
     json.dump({'handle':HANDLE,'order':o.get('order',o),'receipt':o.get('receipt',{})},open('PREDICTED.json','w'),indent=2)
 _n=int(time.time())
-def order(sym,ac,side,qty,lev=None):
+def order(sym,ac,side,qty):
     global _n;_n+=1;sha=os.environ.get('GITHUB_SHA','local')[:8]
     b={'symbol':sym,'asset_class':ac,'side':side,'type':'market','qty':str(round(qty,6)),'client_order_id':f'mf1.{sha}.{_n}'}
-    if lev:b['leverage']=lev
     s,o=req('POST','/orders',b);print(sym,side,qty,s,json.dumps(o)[:300]);return s
-PF=('mark_price','last_price','price','mid_price','reference_price','current_price','best_ask','ask','yes_price','yes_ask','outcome_price','probability','last_trade_price')
-def sym(i):return i.get('symbol') or i.get('ticker') or i.get('id') or i.get('market_id')
+def sym(i):return i.get('symbol') or i.get('ticker') or i.get('id')
 def trade():
     s,acc=req('GET','/account');eq=num(acc,('cash','equity','balance')) or 100000;print('eq',eq)
     s,pos=req('GET','/positions');held={sym(p) for p in items(pos)};print('held',held)
     if MODE=='perps':
-        s,ins=req('GET','/instruments?asset_class=crypto&limit=200');print('ins',s,json.dumps(ins)[:1200])
         fb={'BTC':90000,'ETH':3000,'SOL':130,'XRP':2,'DOGE':0.15}
-        for w in fb:
-            c=[i for i in items(ins) if str(sym(i)).startswith(w+'-PERP')]
-            if c:
-                i=c[0];price=num(i,PF) or fb[w];order(sym(i),'crypto','buy',(eq*0.04)/price,2)
-            else:
-                order(w+'-PERP.HYPERLIQUID','crypto','buy',(eq*0.04)/fb[w],2)
+        for w in fb:order(w+'-PERP.HYPERLIQUID','crypto','buy',(eq*0.04)/fb[w])
     else:
-        cands=[]
-        for ac in ('prediction','predictions','event','events'):
-            s,ins=req('GET',f'/instruments?asset_class={ac}&limit=200');print('ins',ac,s,json.dumps(ins)[:1200])
-            for i in items(ins):
-                p=num(i,PF)
-                if 0.5<=p<=0.95 and sym(i) not in held:cands.append((abs(p-0.72),i,p,ac))
-            if cands:break
-        cands.sort(key=lambda x:x[0]);print('cands',len(cands))
-        for _,i,p,ac in cands[:5]:order(sym(i),i.get('asset_class',ac),'buy',(eq*0.02)/p)
+        s,ins=req('GET','/instruments?asset_class=prediction&limit=200')
+        cands=[i for i in items(ins) if i.get('tradable') and i.get('outcome_side')=='yes' and sym(i) not in held]
+        print('cands',len(cands),[sym(i) for i in cands[:5]])
+        for i in cands[:5]:order(sym(i),'prediction','buy',2000)
 if __name__=='__main__':
     bind() if len(sys.argv)>1 and sys.argv[1]=='bind' else trade()
