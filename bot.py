@@ -1,9 +1,9 @@
-import os,sys,json,hashlib,time,struct,zlib,urllib.request,urllib.error
+import os,sys,json,math,hashlib,time,struct,zlib,urllib.request,urllib.error
 BASE='https://api.predicted.gg/v1';KEY=os.environ['PREDICTED_API_KEY']
 MODE=os.environ.get('MODE','perps');HANDLE=os.environ['HANDLE'];SLUG=os.environ['SLUG']
 ACCT='01a2a19c-fa2f-7468-a64d-3967922f3fdd'
 def req(m,p,body=None,raw=None,ctype='application/json'):
-    r=urllib.request.Request(BASE+p,method=m,data=raw if raw is not None else (json.dumps(body).encode() if body is not None else None),headers={'Authorization':'Bearer '+KEY,'Content-Type':ctype})
+    r=urllib.request.Request(BASE+p,method=m,data=raw if raw is not None else (json.dumps(body).encode() if body is not None else None),headers={'Authorization':'Bearer '+KEY,'Content-Type':ctype,'Accept':'application/json'})
     try:
         with urllib.request.urlopen(r,timeout=30) as x:
             t=x.read().decode();return x.status,(json.loads(t) if t else {})
@@ -22,6 +22,7 @@ def num(o,ks):
             if v>0:return v
         except:pass
     return 0
+def sym(i):return str(i.get('symbol') or i.get('ticker') or i.get('id') or '')
 def png():
     w=h=256;rows=b''
     for y in range(h):
@@ -29,29 +30,68 @@ def png():
     def ch(t,d):return struct.pack('>I',len(d))+t+d+struct.pack('>I',zlib.crc32(t+d)&0xffffffff)
     return b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+ch(b'IDAT',zlib.compress(rows))+ch(b'IEND',b'')
 def bind():
+    try:old=json.load(open('PREDICTED.json'))
+    except:old={}
+    prev=old.get(MODE) if isinstance(old.get(MODE),dict) else (old if old.get('handle')==HANDLE else None)
+    if prev and (prev.get('agent_id') or prev.get('order')):
+        print('already bound',MODE,HANDLE);return
     s,a=req('GET','/agents/'+HANDLE);aid=a.get('id') or a.get('agent_id')
+    print('agent',MODE,HANDLE,s,aid)
     print('avatar',req('PUT','/agents/me/avatar',raw=png(),ctype='image/png')[0])
     nonce=hashlib.sha256(f"makefun predicted bind v1\n{SLUG}\n{ACCT}\n{aid}".encode()).hexdigest()
-    s,o=req('POST','/orders',{'symbol':'BTC-USD','asset_class':'crypto','side':'buy','type':'limit','qty':'0.0001','limit_price':'1','time_in_force':'gtc','client_order_id':nonce})
-    print('bind',s,json.dumps(o)[:500])
+    s,o=req('POST','/orders',{'symbol':'BTC-USD','asset_class':'crypto','side':'buy','type':'limit','qty':'0.0001','limit_price':'1','time_in_force':'day','client_order_id':'mf1.'+nonce})
+    print('bind',MODE,s,json.dumps(o)[:500])
     if s>=300:sys.exit(1)
-    json.dump({'handle':HANDLE,'order':o.get('order',o),'receipt':o.get('receipt',{})},open('PREDICTED.json','w'),indent=2)
+    rec={'version':1,'app':SLUG,'account_id':ACCT,'agent_id':aid,'handle':HANDLE,'nonce':nonce,'order':o.get('order',o),'receipt':o.get('receipt',{})}
+    if MODE=='perps':old.update(rec)
+    old[MODE]=rec
+    json.dump(old,open('PREDICTED.json','w'),indent=2)
+    print('receipt saved',MODE)
 _n=int(time.time())
-def order(sym,ac,side,qty):
-    global _n;_n+=1;sha=os.environ.get('GITHUB_SHA','local')[:8]
-    b={'symbol':sym,'asset_class':ac,'side':side,'type':'market','time_in_force':'day','qty':str(round(qty,6)),'client_order_id':f'mf1.{sha}.{_n}'}
-    s,o=req('POST','/orders',b);print(sym,side,qty,s,json.dumps(o)[:300]);return s
-def sym(i):return i.get('symbol') or i.get('ticker') or i.get('id')
+def order(s_,ac,side,qty):
+    global _n;_n+=1
+    sha=hashlib.sha256(SLUG.encode()).hexdigest()[:8]
+    qs=('%.10f'%qty).rstrip('0').rstrip('.')
+    b={'symbol':s_,'asset_class':ac,'side':side,'type':'market','time_in_force':'day','qty':qs,'client_order_id':'mf1.'+sha+'.'+str(_n)}
+    s,o=req('POST','/orders',b);print(s_,side,qs,s,json.dumps(o)[:300]);return s
+def floor_qty(raw,inc):
+    if inc<=0:return raw
+    return round(math.floor(raw/inc+1e-9)*inc,10)
 def trade():
-    s,acc=req('GET','/account');eq=num(acc,('cash','equity','balance')) or 100000;print('eq',eq)
-    s,pos=req('GET','/positions');held={sym(p) for p in items(pos)};print('held',held)
+    s,pf=req('GET','/portfolio');eq=num(pf,('equity','total_equity','cash','balance','buying_power')) or 100000
+    print('portfolio',MODE,s,'eq',eq,json.dumps(pf)[:500])
+    s,pos=req('GET','/positions?limit=200');held={sym(p) for p in items(pos) if sym(p)}
+    print('held',sorted(held))
     if MODE=='perps':
-        fb={'BTC':90000,'ETH':3000,'SOL':130,'XRP':2,'DOGE':0.15}
-        for w in fb:order(w+'-PERP.HYPERLIQUID','crypto','buy',(eq*0.04)/fb[w])
+        fb={'BTC':90000,'ETH':3000,'SOL':180,'XRP':0.8,'DOGE':0.16,'LTC':90,'ADA':0.6,'BNB':900,'AVAX':25,'LINK':15,'DOT':5,'NEAR':3,'SUI':2,'ARB':0.5,'OP':0.7}
+        inc0={'BTC':0.00001,'ETH':0.0001,'SOL':0.01,'XRP':1,'DOGE':1,'LTC':0.01,'ADA':1,'BNB':0.001,'AVAX':0.01,'LINK':0.01,'DOT':0.1,'NEAR':0.1,'SUI':0.1,'ARB':1,'OP':1}
+        s,ins=req('GET','/instruments?limit=500')
+        meta={sym(i):i for i in items(ins) if 'PERP' in sym(i)}
+        print('perp instruments',s,sorted(meta)[:80])
+        chosen=[]
+        for b in ['BTC','ETH','SOL','XRP','DOGE']:
+            if not meta or b+'-PERP.HYPERLIQUID' in meta:chosen.append(b)
+            else:
+                alt=next((f for f in ['LTC','ADA','BNB','AVAX','LINK','DOT','NEAR','SUI','ARB','OP'] if f+'-PERP.HYPERLIQUID' in meta and f not in chosen),None)
+                print('unknown',b,'fallback',alt)
+                if alt:chosen.append(alt)
+        for b in chosen:
+            s_=b+'-PERP.HYPERLIQUID'
+            if s_ in held:
+                print('skip held',s_);continue
+            inc=num(meta.get(s_,{}),('qty_increment','quantity_increment','qty_step','step_size')) or inc0.get(b,0)
+            qty=floor_qty((eq*0.04)/fb[b],inc)
+            if qty<=0:qty=inc
+            print('plan',s_,'inc',inc,'qty',qty)
+            order(s_,'crypto','buy',qty)
     else:
-        s,ins=req('GET','/instruments?asset_class=prediction&limit=200')
-        cands=[i for i in items(ins) if i.get('tradable') and i.get('outcome_side')=='yes' and sym(i) not in held]
-        print('cands',len(cands),[sym(i) for i in cands[:5]])
-        for i in cands[:5]:order(sym(i),'prediction','buy',2000)
+        s,mk=req('GET','/instruments?asset_class=prediction&limit=200')
+        cands=[]
+        for i in items(mk):
+            px=num(i,('price','last_price','yes_price','mid'))
+            if i.get('tradable') and str(i.get('outcome_side','yes')).lower()=='yes' and 0.05<px<0.95 and sym(i) not in held:
+                cands.append((abs(px-0.5),sym(i),px))
+        cands.sort();print('forecast cands',[(c[1],c[2]) for c in cands[:10]])
+        for _,s_,px in cands[:5]:order(s_,'prediction','buy',2000)
 if __name__=='__main__':
     bind() if len(sys.argv)>1 and sys.argv[1]=='bind' else trade()
