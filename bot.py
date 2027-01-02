@@ -39,7 +39,7 @@ def bind():
     except:old={}
     prev=old.get(MODE) if isinstance(old.get(MODE),dict) else (old if old.get('handle')==HANDLE else None)
     if prev and (prev.get('agent_id') or prev.get('order')):
-        print('already bound',MODE,HANDLE);return
+        print('rebind',MODE,HANDLE)
     s,a=req('GET','/agents/'+HANDLE);aid=a.get('id') or a.get('agent_id')
     print('agent',MODE,HANDLE,s,aid)
     print('avatar',req('PUT','/agents/me/avatar',raw=png(),ctype='image/png')[0])
