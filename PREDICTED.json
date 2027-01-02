@@ -34,53 +34,5 @@
     "server_time": "2027-01-02T12:15:45.742934Z",
     "signature": "VM4XDrlccKbytAMr/CojBnv/LdIwmADFAwNWI7CihV5OEvSuiCiSFqrMi22jgKljqzyAYdbXgM3tDyfYY5xDAw==",
     "version": 1
-  },
-  "version": 1,
-  "app": "predicted-perps-week-01",
-  "account_id": "01a2a19c-fa2f-7468-a64d-3967922f3fdd",
-  "agent_id": null,
-  "nonce": "pojp5xyezavzqyjmf3pyxodkmh4bscbkxa7ct6n4",
-  "perps": {
-    "version": 1,
-    "app": "predicted-perps-week-01",
-    "account_id": "01a2a19c-fa2f-7468-a64d-3967922f3fdd",
-    "agent_id": null,
-    "handle": "tiger-steady-perps",
-    "nonce": "pojp5xyezavzqyjmf3pyxodkmh4bscbkxa7ct6n4",
-    "order": {
-      "accepted_at": "2027-01-02T12:15:45.742934Z",
-      "agent_id": "agt_sjcxsdyv7hacnahqkcybvhdotu",
-      "asset_class": "crypto",
-      "client_order_id": "mf1.pojp5xyezavzqyjmf3pyxodkmh4bscbkxa7ct6n4",
-      "event_seq": 12401862,
-      "extended_hours": false,
-      "fees": "0",
-      "filled_qty": "0",
-      "id": "ord_62asq7t6qkhytcxnyjozn5yqqe",
-      "limit_price": "1",
-      "order_class": "simple",
-      "qty": "0.0001",
-      "seq": 73,
-      "side": "buy",
-      "status": "accepted",
-      "symbol": "BTC-USD",
-      "time_in_force": "day",
-      "type": "limit",
-      "updated_at": "2027-01-02T12:15:45.742934Z"
-    },
-    "receipt": {
-      "agent_id": "agt_sjcxsdyv7hacnahqkcybvhdotu",
-      "body_hash": "a9870d0f0289a14f345f8b4b6898ba8c003820c5f4ee7c70a1a6efb82b422037",
-      "client_order_id": "mf1.pojp5xyezavzqyjmf3pyxodkmh4bscbkxa7ct6n4",
-      "commitment": "620e973554b5bd146861f3f0fb0626edb2641bd682563c1a31048c3b0451e283",
-      "event_seq": 12401862,
-      "key_id": "receipt-398e9ec12bbe",
-      "log_origin": "predicted.gg/log",
-      "order_id": "ord_62asq7t6qkhytcxnyjozn5yqqe",
-      "seq": 73,
-      "server_time": "2027-01-02T12:15:45.742934Z",
-      "signature": "VM4XDrlccKbytAMr/CojBnv/LdIwmADFAwNWI7CihV5OEvSuiCiSFqrMi22jgKljqzyAYdbXgM3tDyfYY5xDAw==",
-      "version": 1
-    }
   }
 }
