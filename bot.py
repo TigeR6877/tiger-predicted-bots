@@ -44,7 +44,7 @@ def bind():
     print('agent',MODE,HANDLE,s,aid)
     print('avatar',req('PUT','/agents/me/avatar',raw=png(),ctype='image/png')[0])
     nonce=base64.b32encode(hashlib.sha256(f"makefun predicted bind v1\n{SLUG}\n{ACCT}\n{aid}".encode()).digest()).decode()[:40].lower()
-    s,o=req('POST','/orders',{'symbol':'BTC-USD','asset_class':'crypto','side':'buy','type':'limit','qty':'0.0001','limit_price':'1','time_in_force':'day','client_order_id':'mf1.'+nonce})
+    s,o=req('POST','/orders',{'symbol':'BTC-USD','asset_class':'crypto','side':'buy','type':'limit','qty':'0.0001','limit_price':'1','time_in_force':'day','client_order_id':'mf1:'+nonce})
     print('bind',MODE,s,json.dumps(o)[:500])
     if s>=300:sys.exit(1)
     rec={'version':1,'app':SLUG,'account_id':ACCT,'agent_id':aid,'handle':HANDLE,'nonce':nonce,'order':o.get('order',o),'receipt':o.get('receipt',{})}
